@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shipping Finance Dashboard</title>
-<meta name="claude:search" content="A MindPact-styled finance dashboard for a tanker and bulk fleet, built on a synthetic data set. Four pages cover the overview, voyage profitability and TCE, receivables and payables, with filters by period, asset class, vessel and charterer. Clicking any chart or figure drills down to the invoices, debit notes and purchase orders behind it, and on to each document's receipts, payments and credit notes. Navy and blue charts, tables and a side panel.">
+<meta name="claude:search" content="A MindPact-styled finance dashboard for a tanker and bulk fleet, built on a synthetic data set. It opens on a CEO briefing that states the verdict, what is working, what needs attention and the decisions to take. Four more pages cover the overview, voyage profitability and TCE, receivables and payables, with filters by period, asset class, vessel and charterer. Clicking any chart or figure drills down to the invoices, debit notes and purchase orders behind it, and on to each document's receipts, payments and credit notes. Navy and blue charts, tables and a side panel.">
 <style>
 /* MindPact house style: navy 00357A, accent 3346C4, grey 4A5568, tint F6F8FD, Trebuchet. Report layout: rule-under headings, navy table heads. */
 :root {
@@ -105,6 +105,10 @@ tr.total td { font-weight: bold; border-top: 2px solid var(--head); background: 
 .big { font-size: 20px; color: var(--head); font-variant-numeric: tabular-nums }
 footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding: 12px 0 28px }
 .empty { color: var(--muted); padding: 10px 0 }
+.verdict { border-left: 4px solid var(--accent) } .verdict p { margin: 6px 0 0; font-size: 18px; line-height: 1.45; color: var(--head) } .verdict p.small { font-size: 12px; color: var(--muted) }
+.ins { border-top: 3px solid var(--good) } .ins.bad { border-top-color: var(--bad) }
+.ins ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 11px }
+.ins li { padding-left: 14px; border-left: 2px solid var(--line); line-height: 1.5 } .ins li b { color: var(--head) }
 </style>
 </head>
 <body>
@@ -128,7 +132,7 @@ const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const pillOf = st => `<span class="pill ${st === 'Paid' || st === 'Completed' ? 'good' : /verdue/.test(st) ? 'bad' : st === 'Open' || st === 'Fixed' ? 'info' : 'warn'}">${esc(st)}</span>`;
 
 /* ---------- data ---------- */
-const D = {}, X = {}, S = { page: 'overview', cls: '', vessel: '', cust: '', from: '', to: '', stack: [], msg: '' };
+const D = {}, X = {}, S = { page: 'briefing', cls: '', vessel: '', cust: '', from: '', to: '', stack: [], msg: '' };
 let REG = [];
 const reg = fn => 'data-k="' + (REG.push(fn) - 1) + '"';
 function index() {
@@ -315,8 +319,93 @@ function pPay() {
   <div class="card"><h2>Port agents: estimate, actual, advance and balance</h2><p class="hint">Agents receive an advance of 80% of the estimate before arrival, then a final settlement. Click a row for the agent’s purchase orders.</p><div class="scroll"><table><thead><tr><th>Port agent</th><th class="num">Calls</th><th class="num">Estimate USD</th><th class="num">Actual USD</th><th class="num">Variance</th><th class="num">Credit notes</th><th class="num">Advances</th><th class="num">Outstanding</th></tr></thead><tbody>${agents.map(x => `<tr class="click" ${reg(() => openList('Purchase orders: ' + pname(x.id), 'po', x.rs))}><td>${esc(pname(x.id))}</td><td class="num">${x.rs.length}</td><td class="num">${n0(x.e)}</td><td class="num">${n0(x.a)}</td><td class="num ${x.a > x.e ? 'neg' : 'pos'}">${x.a >= x.e ? '+' : '−'}${pct(Math.abs(x.a - x.e), x.e)}</td><td class="num">${n0(x.cr)}</td><td class="num">${n0(x.adv)}</td><td class="num">${(x.o < 0 ? '−' : '') + n0(x.o)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No port disbursements in this selection.</td></tr>'}</tbody></table></div><div class="src">Source: purchase_orders, payments, credit_notes</div></div>`;
 }
 
+/* ---------- CEO briefing: reads the same filtered data and states what a chief executive would want to know ---------- */
+function pBrief() {
+  const voys = F.voy(), rec = F.rec(), po = F.po(), rct = F.rct();
+  if (!voys.length && !rec.length && !po.length) return `<div><h1>CEO briefing</h1><p class="lede">Nothing falls in this selection. Clear a filter to see the briefing.</p></div>`;
+  const rev = sum(voys, vrev), cost = sum(voys, vcost), res = sum(voys, v => v.voyage_result_usd), dys = sum(voys, v => v.voyage_days) || 1, tce = res / dys;
+  const mkt = sum(voys, v => v.voyage_days * MARKET[X.ves[v.vessel_id].asset_class]) / dys, prem = mkt ? tce / mkt - 1 : 0;
+  const ves = D.ves.map(s => { const vs = voys.filter(v => v.vessel_id === s.vessel_id); if (!vs.length) return null; const d = sum(vs, v => v.voyage_days), r = sum(vs, v => v.voyage_result_usd), mk = MARKET[s.asset_class]; return { s, vs, d, t: r / d, mk, gap: (r / d - mk) * d }; }).filter(Boolean);
+  const below = ves.filter(x => x.t < x.mk).sort((a, b) => a.gap - b.gap), best = [...ves].sort((a, b) => b.t / b.mk - a.t / a.mk)[0];
+  const cls = [...new Set(ves.map(x => x.s.asset_class))].map(c => { const xs = ves.filter(x => x.s.asset_class === c), d = sum(xs, x => x.d); return { c, t: sum(xs, x => x.t * x.d) / d, mk: MARKET[c], vs: xs.flatMap(x => x.vs), gap: sum(xs, x => x.gap) }; }).sort((a, b) => a.t / a.mk - b.t / b.mk);
+  const loss = voys.filter(v => v.voyage_result_usd < 0), bun = sum(voys, v => v.bunker_cost_usd);
+  const open = rec.filter(r => r.out > 0.005), over = open.filter(r => r.age > 0), out = sum(open, r => r.outUsd), ov = sum(over, r => r.outUsd), old = over.filter(r => r.bucket === 4), billed = sum(rec, r => r.usd);
+  const byC = [...new Set(over.map(r => r.cust))].map(c => { const rs = over.filter(r => r.cust === c); return { c, rs, v: sum(rs, r => r.outUsd), oldest: Math.max(...rs.map(r => r.age)) }; }).sort((a, b) => b.v - a.v);
+  const dem = rec.filter(r => r.kind === 'Debit note' && r.type === 'Demurrage'), demOut = dem.filter(r => r.out > 0.005), demRaised = sum(dem, r => r.usd), demGot = sum(dem, r => r.received * r.rate);
+  const invs = rec.filter(r => r.kind === 'Invoice'), invGot = sum(invs, r => r.received * r.rate), invNet = sum(invs, r => (r.amount - r.credited) * r.rate);
+  const late = [...new Set(rct.map(r => r.cust))].map(c => { const rs = rct.filter(r => r.cust === c), a = sum(rs, r => r.amount_usd); return { c, rs, d: sum(rs, r => r.days_from_due * r.amount_usd) / a }; }).sort((a, b) => b.d - a.d);
+  const port = po.filter(p => p.cost_category === 'Port disbursement'), pe = sum(port, p => p.estUsd), pa = sum(port, p => p.amount_usd), pv = pe ? (pa - pe) / pe : 0;
+  const grp = (key, name) => [...new Set(port.map(p => p[key]))].map(k => { const rs = port.filter(p => p[key] === k), e = sum(rs, p => p.estUsd), a = sum(rs, p => p.amount_usd); return { k, n: name(k), rs, e, a, x: a - e, cr: sum(rs, p => (p.credited_amount || 0) * p.exchange_rate) }; }).filter(x => x.x > 0).sort((a, b) => b.x - a.x);
+  const ports = grp('port', k => k), agents = grp('vendor_id', k => pname(k));
+  const pout = sum(po, p => p.outUsd), openPo = po.filter(p => Math.abs(p.outstanding_amount) > 0.005);
+  const P1 = x => (x * 100).toFixed(1) + '%', rag = (v, g, w) => v <= g ? 'good' : v <= w ? 'warn' : 'bad', word = { good: 'On track', warn: 'Watch', bad: 'Act now' };
+  const sEarn = prem >= 0.05 ? 'good' : prem >= -0.05 ? 'warn' : 'bad', sCash = rag(billed ? ov / billed : 0, 0.02, 0.06), sCost = rag(pv, 0.02, 0.06), sFleet = rag(ves.length ? below.length / ves.length : 0, 0.001, 0.34);
+  const tile = (k, v, st, small, fn) => `<button class="kpi" ${reg(fn)}><span class="k">${k}</span><b>${v}</b><small><span class="pill ${st}">${word[st]}</span> ${small}</small></button>`;
+  const good = [], watch = [], acts = [];
+  const add = (list, html, label, fn) => list.push(`<li>${html} <button class="link" ${reg(fn)}>${label}</button></li>`);
+
+  // earnings
+  if (voys.length) {
+    add(prem >= -0.05 ? good : watch, `The fleet earned <b>${usd(tce)}</b> a day against a market of ${usd(mkt)}: <b>${prem >= 0 ? P1(prem) + ' ahead' : P1(-prem) + ' behind'}</b>. That is ${sh(Math.abs(tce - mkt) * dys)} ${prem >= 0 ? 'more' : 'less'} than market rates would have paid over ${n0(dys)} days.`, 'See the voyages', () => openList('Voyages in the selection', 'voy', voys));
+    if (best && best.t > best.mk) add(good, `<b>${esc(best.s.vessel_name)}</b> is the strongest performer at ${usd(best.t)} a day, ${P1(best.t / best.mk - 1)} above its class benchmark.`, 'See its voyages', () => openList('Voyages of ' + best.s.vessel_name, 'voy', best.vs));
+    const top = cls[cls.length - 1]; if (cls.length > 1 && top.t > top.mk) add(good, `<b>${top.c}s</b> lead the fleet at ${usd(top.t)} a day against a ${usd(top.mk)} benchmark.`, 'See the class', () => openList(top.c + ' voyages', 'voy', top.vs));
+    add(res / (rev || 1) >= 0.55 ? good : watch, `<b>${pct(res, rev)}</b> of revenue is kept as voyage result. Bunkers are the largest cost at ${pct(bun, cost)} of voyage costs (${sh(bun)}).`, 'See the costs', () => { const ids = new Set(voys.map(v => v.voyage_id)); openList('Purchase orders on these voyages', 'po', D.po.filter(p => ids.has(p.voyage_id))); });
+    if (below.length) { const w = below[0], tot = -sum(below, x => x.gap);
+      add(watch, `<b>${below.length} of ${ves.length} vessels</b> earned below market, a combined shortfall of <b>${sh(tot)}</b>. ${esc(w.s.vessel_name)} is furthest behind: ${usd(w.t)} a day against ${usd(w.mk)}.`, 'See its voyages', () => openList('Voyages of ' + w.s.vessel_name, 'voy', w.vs));
+      acts.push([`Review the trade and employment of <b>${esc(w.s.vessel_name)}</b>. It earned ${P1(1 - w.t / w.mk)} below its class benchmark over ${n0(w.d)} days.`, -w.gap, () => openList('Voyages of ' + w.s.vessel_name, 'voy', w.vs)]);
+    } else add(good, `Every vessel in the selection earned at or above its class benchmark.`, 'See the voyages', () => openList('Voyages in the selection', 'voy', voys));
+    const weak = cls[0]; if (cls.length > 1 && weak.t < weak.mk) add(watch, `<b>${weak.c}s</b> are the weakest class at ${usd(weak.t)} a day, ${P1(1 - weak.t / weak.mk)} under market.`, 'See the class', () => openList(weak.c + ' voyages', 'voy', weak.vs));
+    if (loss.length) { add(watch, `<b>${loss.length} voyage${loss.length > 1 ? 's' : ''} lost money</b>, ${sh(-sum(loss, v => v.voyage_result_usd))} in total.`, 'See them', () => openList('Voyages with a negative result', 'voy', loss)); acts.push([`Find out why ${loss.length} voyage${loss.length > 1 ? 's' : ''} ended with a negative result before fixing similar business.`, -sum(loss, v => v.voyage_result_usd), () => openList('Voyages with a negative result', 'voy', loss)]); }
+  }
+  // cash
+  if (rec.length) {
+    if (ov > 0) { const c = byC[0];
+      add(watch, `<b>${sh(ov)} is overdue</b> on ${over.length} documents, ${pct(ov, out)} of everything owed to us.${old.length ? ` ${sh(sum(old, r => r.outUsd))} of it is more than 90 days late.` : ''}`, 'See the documents', () => openList('Overdue invoices and debit notes', 'rec', over));
+      add(watch, `<b>${esc(pname(c.c))}</b> owes ${sh(c.v)} of the overdue balance (${pct(c.v, ov)}), the oldest item ${c.oldest} days late.`, 'See what they owe', () => openList('Overdue: ' + pname(c.c), 'rec', c.rs));
+      acts.push([`Escalate the overdue balance with <b>${esc(pname(c.c))}</b> at principal level: ${c.rs.length} document${c.rs.length > 1 ? 's' : ''}, the oldest ${c.oldest} days late.`, c.v, () => openList('Overdue: ' + pname(c.c), 'rec', c.rs)]);
+      if (byC[1]) acts.push([`Chase <b>${esc(pname(byC[1].c))}</b> for ${byC[1].rs.length} overdue document${byC[1].rs.length > 1 ? 's' : ''}.`, byC[1].v, () => openList('Overdue: ' + pname(byC[1].c), 'rec', byC[1].rs)]);
+    } else add(good, `Nothing owed to us is overdue. ${sh(out)} is outstanding and all of it is within terms.`, 'See the documents', () => openList('Outstanding invoices and debit notes', 'rec', open));
+    if (invNet) add(invGot / invNet >= 0.9 ? good : watch, `<b>${pct(invGot, invNet)}</b> of freight and hire invoiced has been collected.`, 'See the invoices', () => openList('Invoices', 'rec', invs));
+    if (dem.length) { const rate = demRaised ? demGot / demRaised : 1;
+      add(rate >= 0.85 ? good : watch, `Demurrage is collected far less reliably than freight: <b>${pct(demGot, demRaised)}</b> of ${sh(demRaised)} raised has come in, leaving ${sh(sum(demOut, r => r.outUsd))} on ${demOut.length} debit notes.`, 'See the debit notes', () => openList('Demurrage debit notes', 'rec', dem));
+      if (demOut.length) acts.push([`Settle or withdraw <b>${demOut.length} unpaid demurrage claims</b> within 30 days. Old claims lose value and tie up the claims team.`, sum(demOut, r => r.outUsd), () => openList('Unpaid demurrage debit notes', 'rec', demOut)]);
+    }
+    if (late.length) { const w = late[0], b = late[late.length - 1];
+      if (w.d > 5) add(watch, `<b>${esc(pname(w.c))}</b> is the slowest payer, an average of ${w.d.toFixed(1)} days after the due date.`, 'See their receipts', () => openList('Receipts from ' + pname(w.c), 'rct', w.rs));
+      if (late.length > 1 && b.d <= 3) add(good, `<b>${esc(pname(b.c))}</b> pays most promptly, on average ${b.d.toFixed(1)} days from the due date.`, 'See their receipts', () => openList('Receipts from ' + pname(b.c), 'rct', b.rs));
+    }
+  }
+  // cost
+  if (port.length) {
+    add(pv <= 0.02 ? good : watch, `Port costs came in <b>${pa >= pe ? P1(pv) + ' above' : P1(-pv) + ' below'}</b> agents' estimates: ${sh(Math.abs(pa - pe))} ${pa >= pe ? 'more' : 'less'} than quoted on ${port.length} port calls.`, 'See the port calls', () => openList('Port disbursement purchase orders', 'po', port));
+    if (ports[0]) { const p = ports[0]; add(watch, `<b>${esc(p.n)}</b> is the most expensive overrun: ${sh(p.x)} over estimate across ${p.rs.length} calls (${P1(p.x / p.e)}).`, 'See the calls', () => openList('Port disbursements at ' + p.n, 'po', p.rs));
+      acts.push([`Challenge port costs at <b>${esc(p.n)}</b>: actual ran ${P1(p.x / p.e)} over estimate on ${p.rs.length} calls.`, p.x, () => openList('Port disbursements at ' + p.n, 'po', p.rs)]); }
+    if (agents[0]) { const a = agents[0]; add(watch, `<b>${esc(a.n)}</b> accounts for the largest overrun among agents, ${sh(a.x)} over its own estimates, with only ${sh(a.cr)} recovered through credit notes.`, 'See their orders', () => openList('Purchase orders: ' + a.n, 'po', a.rs));
+      acts.push([`Hold <b>${esc(a.n)}</b> to its estimates: require approval for any charge more than 10% over, and recover unsupported items.`, a.x - a.cr, () => openList('Purchase orders: ' + a.n, 'po', a.rs)]); }
+  }
+  if (po.length) add(pout / (sum(po, p => p.amount_usd) || 1) <= 0.12 ? good : watch, `We owe vendors <b>${sh(pout)}</b> on ${openPo.length} purchase orders, ${pct(pout, sum(po, p => p.amount_usd))} of what was ordered.`, 'See what we owe', () => openList('Outstanding purchase orders', 'po', openPo));
+
+  const verdict = `${prem >= 0.05 ? 'The fleet is earning well ahead of the market' : prem >= -0.05 ? 'The fleet is earning in line with the market' : 'The fleet is earning below the market'}${ov > 0 ? `, but ${sh(ov)} of that income is overdue` : ', and cash is coming in on time'}${pv > 0.02 ? `, and port costs are running ${P1(pv)} over agents' estimates.` : '.'}`;
+  acts.sort((a, b) => b[1] - a[1]);
+  const mx = a => Math.max(...a, 1);
+  const gapBars = below.slice(0, 6).map(x => ({ label: x.s.vessel_name, sub: x.s.asset_class, segs: [[-x.gap, 'sb']], text: sh(-x.gap), fn: () => openList('Voyages of ' + x.s.vessel_name, 'voy', x.vs) }));
+  return `<div><h1>CEO briefing</h1><p class="lede">What the numbers mean for the business, and what to do about it. Written for the chief executive: verdict first, evidence one click away.</p></div>
+  <div class="card verdict"><span class="crumb">The verdict</span><p>${verdict}</p><p class="muted small">${voys.length} voyages · revenue ${sh(rev)} · voyage costs ${sh(cost)} · result ${sh(res)} · as at ${dt(AS_AT)}</p></div>
+  <div class="kpis">${tile('Earnings against market', (prem >= 0 ? '+' : '−') + P1(Math.abs(prem)), sEarn, `TCE ${usd(tce)} · market ${usd(mkt)}`, () => openList('Voyages in the selection', 'voy', voys))}
+  ${tile('Cash collection', sh(ov) + ' overdue', sCash, `${pct(ov, billed)} of billed · ${over.length} documents`, () => openList('Overdue invoices and debit notes', 'rec', over))}
+  ${tile('Port cost control', (pv >= 0 ? '+' : '−') + P1(Math.abs(pv)), sCost, `Actual ${sh(pa)} · estimate ${sh(pe)}`, () => openList('Port disbursement purchase orders', 'po', port))}
+  ${tile('Fleet consistency', `${ves.length - below.length} of ${ves.length}`, sFleet, 'vessels at or above market', () => openList('Voyages in the selection', 'voy', voys))}</div>
+  <div class="grid2"><div class="card ins good"><h2>What is working</h2>${good.length ? `<ul>${good.join('')}</ul>` : '<p class="empty">Nothing stands out as a strength in this selection.</p>'}</div>
+  <div class="card ins bad"><h2>What needs attention</h2>${watch.length ? `<ul>${watch.join('')}</ul>` : '<p class="empty">Nothing needs attention in this selection.</p>'}</div></div>
+  <div class="card"><h2>Decisions for this week</h2><p class="hint">Ranked by the money at stake. Open each one to see the voyages or documents behind it.</p>${acts.length ? `<div class="scroll"><table><thead><tr><th style="width:36px">#</th><th>Decision</th><th class="num">At stake</th><th></th></tr></thead><tbody>${acts.slice(0, 6).map((a, i) => `<tr class="click" ${reg(a[2])}><td><b>${i + 1}</b></td><td>${a[0]}</td><td class="num"><b>${sh(a[1])}</b></td><td><button class="link" ${reg(a[2])}>Open</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No decisions are needed for this selection.</p>'}</div>
+  <div class="grid2">${card('Where cash is stuck', 'Overdue balance by charterer. Click a bar for the documents.', bars(byC.slice(0, 6).map(x => ({ label: pname(x.c), sub: `${x.rs.length} document${x.rs.length === 1 ? '' : 's'}, oldest ${x.oldest} day${x.oldest === 1 ? '' : 's'}`, segs: [[x.v, 'sb']], text: sh(x.v), fn: () => openList('Overdue: ' + pname(x.c), 'rec', x.rs) }))), 'invoices, debit_notes, receipts')}
+  ${card('Where earnings fall short', 'Shortfall against the class benchmark, by vessel. Click a bar for the voyages.', bars(gapBars), 'voyages')}</div>
+  ${card('Where cost is leaking', 'Port cost over agents’ estimates, by port. Click a bar for the port calls.', bars(ports.slice(0, 8).map(x => ({ label: x.n, sub: `${x.rs.length} calls · ${P1(x.x / x.e)} over`, segs: [[x.x, 's2']], text: sh(x.x), fn: () => openList('Port disbursements at ' + x.n, 'po', x.rs) }))), 'purchase_orders (estimate_amount, amount)')}
+  <p class="muted small">How this page is produced: the statements, ratings and decisions are generated from the data by fixed rules that follow a chief executive's line of questioning (earnings against market, cash, cost, then action). It recalculates when the filters change. No AI model runs while you view the page. Ratings: earnings within 5% of market is "Watch"; overdue above 2% of billed, port cost more than 2% over estimate, or any vessel below market is "Watch"; above 6%, or more than a third of the fleet, is "Act now".</p>`;
+}
+
 /* ---------- shell ---------- */
-const PAGES = { overview: ['Overview', pOverview], profitability: ['Profitability', pProfit], receivables: ['Receivables', pRecv], payables: ['Payables', pPay] };
+const PAGES = { briefing: ['CEO briefing', pBrief], overview: ['Overview', pOverview], profitability: ['Profitability', pProfit], receivables: ['Receivables', pRecv], payables: ['Payables', pPay] };
 function render() {
   REG = [];
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
