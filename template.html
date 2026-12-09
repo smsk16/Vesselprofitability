@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipping Finance Dashboard</title>
+<meta name="claude:search" content="A MindPact-styled finance dashboard for a tanker and bulk fleet, built on a synthetic data set. Four pages cover the overview, voyage profitability and TCE, receivables and payables, with filters by period, asset class, vessel and charterer. Clicking any chart or figure drills down to the invoices, debit notes and purchase orders behind it, and on to each document's receipts, payments and credit notes. Navy and blue charts, tables and a side panel.">
+<style>
+/* MindPact house style: navy 00357A, accent 3346C4, grey 4A5568, tint F6F8FD, Trebuchet. Report layout: rule-under headings, navy table heads. */
+:root {
+  --bg: #f6f8fd; --surface: #ffffff; --ink: #1a2433; --muted: #4a5568; --line: #e1e2e3; --tint: #eef2fb;
+  --navy: #00357a; --head: #00357a; --accent: #3346c4; --th-bg: #00357a; --th-ink: #ffffff;
+  --c1: #00357a; --c2: #3346c4; --c3: #7f93e6; --c4: #b9c4f2; --c5: #8a94a6;
+  --good: #1b7548; --good-bg: #e2f3ea; --warn: #8f5600; --warn-bg: #fbeed6; --bad: #b3261e; --bad-bg: #fbe3e1;
+  --font: "Trebuchet MS", "Segoe UI", Tahoma, sans-serif; --mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #091322; --surface: #101d31; --ink: #e6ebf5; --muted: #a3b0c4; --line: #24344f; --tint: #16263f;
+  --navy: #00357a; --head: #a9bcff; --accent: #8fa0ff; --th-bg: #00357a; --th-ink: #ffffff;
+  --c1: #7f9cf0; --c2: #a9b6ff; --c3: #5568cf; --c4: #33427f; --c5: #7d8aa0;
+  --good: #63c592; --good-bg: #143424; --warn: #e3aa4e; --warn-bg: #3a2b10; --bad: #f08b82; --bad-bg: #401c19; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #091322; --surface: #101d31; --ink: #e6ebf5; --muted: #a3b0c4; --line: #24344f; --tint: #16263f;
+  --navy: #00357a; --head: #a9bcff; --accent: #8fa0ff; --th-bg: #00357a; --th-ink: #ffffff;
+  --c1: #7f9cf0; --c2: #a9b6ff; --c3: #5568cf; --c4: #33427f; --c5: #7d8aa0;
+  --good: #63c592; --good-bg: #143424; --warn: #e3aa4e; --warn-bg: #3a2b10; --bad: #f08b82; --bad-bg: #401c19; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { margin: 0 }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font) }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: 16px; padding-right: 16px }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.muted { color: var(--muted) } .small { font-size: 12px }
+.pos { color: var(--good) } .neg { color: var(--bad) }
+button, select, input { font: inherit; color: inherit }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+header.top { background: var(--surface); border-bottom: 2px solid var(--head) }
+header.top .wrap { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; padding-top: 10px; padding-bottom: 10px }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.brand .chip { background: #ffffff; border: 1px solid var(--line); border-radius: 4px; padding: 3px; display: flex }
+.brand img { height: 26px; width: auto; display: block }
+.brand b { color: var(--head); letter-spacing: .28em; font-size: 13px }
+.brand span { color: var(--accent); letter-spacing: .12em; font-size: 12px; text-transform: uppercase }
+.search { display: flex; gap: 6px }
+.search input { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px; width: 230px; max-width: 58vw }
+nav.tabs { background: var(--surface); border-bottom: 1px solid var(--line) }
+nav.tabs .wrap { display: flex; gap: 2px; overflow-x: auto }
+.tab { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 11px 13px 8px; cursor: pointer; white-space: nowrap; font-weight: bold }
+.tab[aria-current="page"] { color: var(--head); border-bottom-color: var(--accent) }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; padding-top: 14px }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: bold }
+.filters select { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--ink); max-width: 46vw }
+.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; cursor: pointer }
+.btn.primary { background: var(--navy); border-color: var(--navy); color: #fff }
+main { padding-top: 18px; padding-bottom: 48px; display: flex; flex-direction: column; gap: 18px }
+h1 { font-size: 22px; font-weight: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--head); margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--head) }
+h2 { font-size: 15px; color: var(--head); margin: 0 0 4px }
+.lede { color: var(--muted); margin: 8px 0 0 }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px }
+.kpi { background: var(--tint); border-radius: 4px; padding: 13px 15px; text-align: left; border: 0; cursor: pointer; min-width: 0; color: inherit }
+.kpi:hover { outline: 1px solid var(--accent) }
+.kpi .k { display: block; color: var(--accent); font-weight: bold; font-size: 11px; letter-spacing: .1em; text-transform: uppercase }
+.kpi b { display: block; color: var(--head); font-size: 23px; margin: 4px 0 2px; font-variant-numeric: tabular-nums }
+.kpi small { color: var(--muted); font-size: 12px }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 15px 16px; min-width: 0 }
+.card .src { color: var(--muted); font-size: 11.5px; margin-top: 10px }
+.card .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px }
+.bars { display: grid; grid-template-columns: minmax(96px, 34%) 1fr auto; gap: 7px 10px; align-items: center }
+.bars .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
+.track { position: relative; height: 16px; background: var(--tint); border-radius: 2px; display: flex; overflow: visible; cursor: pointer }
+.seg { height: 100%; min-width: 0 } .seg:first-child { border-radius: 2px 0 0 2px }
+.seg.s1 { background: var(--c1) } .seg.s2 { background: var(--c2) } .seg.s3 { background: var(--c3) } .seg.s4 { background: var(--c4) } .seg.s5 { background: var(--c5) } .seg.sb { background: var(--bad) } .seg.sg { background: var(--good) } .seg.gap { background: transparent }
+.track:hover .seg:not(.gap) { filter: brightness(1.15) }
+.mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink) }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-bottom: 10px }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+.cols { display: flex; align-items: flex-end; gap: 4px; height: 170px; padding-top: 6px; border-bottom: 1px solid var(--line) }
+.col { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; cursor: pointer }
+.col div { flex: 1 1 0; max-width: 18px; border-radius: 2px 2px 0 0; min-height: 1px }
+.col:hover div { filter: brightness(1.15) }
+.colx { display: flex; gap: 4px; font-size: 10.5px; color: var(--muted); margin-top: 4px } .colx span { flex: 1 1 0; text-align: center; min-width: 0; overflow: hidden }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 13px }
+th { background: var(--th-bg); color: var(--th-ink); text-align: left; padding: 7px 9px; font-size: 12px; white-space: nowrap; cursor: default }
+th.num { text-align: right } th[data-s] { cursor: pointer }
+td { padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top }
+tbody tr:nth-child(odd) td { background: var(--tint) } tbody tr:nth-child(even) td { background: var(--surface) }
+tr.click { cursor: pointer } tr.click:hover td { background: var(--c4); color: #0a1424 }
+tr.total td { font-weight: bold; border-top: 2px solid var(--head); background: var(--surface) !important }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: bold; white-space: nowrap; background: var(--tint); color: var(--muted) }
+.pill.good { background: var(--good-bg); color: var(--good) } .pill.warn { background: var(--warn-bg); color: var(--warn) } .pill.bad { background: var(--bad-bg); color: var(--bad) } .pill.info { background: var(--tint); color: var(--accent) }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: bold; cursor: pointer; text-align: left }
+.link:hover { text-decoration: underline }
+
+.shade { position: fixed; inset: 0; background: rgba(4, 12, 28, .5); z-index: 30 }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(880px, 100%); background: var(--bg); border-left: 2px solid var(--head); z-index: 31; display: flex; flex-direction: column }
+.drawer .dh { background: var(--surface); border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between }
+.drawer .dh h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere }
+.drawer .db { overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px }
+.crumb { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: bold }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px }
+.facts div { min-width: 0 } .facts div > span { display: block; color: var(--accent); font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; font-weight: bold } .facts b { overflow-wrap: anywhere }
+.big { font-size: 20px; color: var(--head); font-variant-numeric: tabular-nums }
+footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding: 12px 0 28px }
+.empty { color: var(--muted); padding: 10px 0 }
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap" style="padding-top:40px"><p class="muted">Loading the data set…</p></div></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+window.onerror = (m, s, l) => { document.documentElement.dataset.err = m + ' @' + l; };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+const n0 = n => Math.abs(Math.round(n)).toLocaleString('en-US');
+const usd = n => n == null ? '—' : (n < 0 ? '−' : '') + '$' + n0(n);
+const sh = n => { if (n == null) return '—'; const a = Math.abs(n), s = n < 0 ? '−' : ''; return s + '$' + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
+const amt = (n, c) => n == null ? '—' : (n < 0 ? '−' : '') + c + ' ' + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dt = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${+d} ${MON[m - 1]} ${y}`; };
+const ym = s => s.slice(0, 7), ymLabel = k => MON[+k.slice(5) - 1] + ' ' + k.slice(2, 4);
+const AS_AT = '2026-12-08', MARKET = { 'MR tanker': 30000, 'LR1 tanker': 34000, 'Aframax tanker': 38000, 'Suezmax tanker': 42000, 'Supramax bulker': 16000 };
+const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const pillOf = st => `<span class="pill ${st === 'Paid' || st === 'Completed' ? 'good' : /verdue/.test(st) ? 'bad' : st === 'Open' || st === 'Fixed' ? 'info' : 'warn'}">${esc(st)}</span>`;
+
+/* ---------- data ---------- */
+const D = {}, X = {}, S = { page: 'overview', cls: '', vessel: '', cust: '', from: '', to: '', stack: [], msg: '' };
+let REG = [];
+const reg = fn => 'data-k="' + (REG.push(fn) - 1) + '"';
+function index() {
+  for (const t of ['ves', 'pty', 'cp', 'voy', 'inv', 'dn', 'po']) { X[t] = {}; D[t].forEach(r => X[t][Object.values(r)[1]] = r); }
+  const group = (rows, key) => { const m = {}; rows.forEach(r => (m[r[key]] = m[r[key]] || []).push(r)); return m; };
+  X.rctBy = group(D.rct, 'applied_to_id'); X.payBy = group(D.pay, 'po_id'); X.cnBy = group(D.cn, 'reference_id'); X.dnByInv = group(D.dn, 'invoice_id');
+  // one receivable list: invoices and debit notes in the same shape
+  D.rec = D.inv.map(r => ({ id: r.invoice_id, kind: 'Invoice', date: r.invoice_date, due: r.due_date, voy: r.voyage_id, cust: r.customer_id, type: r.charge_type, desc: r.description, ccy: r.currency, amount: r.amount, credited: r.credited_amount || 0, received: r.received_amount, out: r.outstanding_amount, rate: r.exchange_rate, usd: r.amount_usd, status: r.status }))
+    .concat(D.dn.map(r => ({ id: r.debit_note_id, kind: 'Debit note', date: r.debit_note_date, due: r.due_date, voy: r.voyage_id, cust: r.customer_id, type: r.reason, desc: r.description, ccy: r.currency, amount: r.amount, credited: 0, received: r.received_amount, out: r.outstanding_amount, rate: r.exchange_rate, usd: r.amount_usd, status: r.status, inv: r.invoice_id })));
+  D.rec.forEach(r => { r.outUsd = r.out * r.rate; r.age = r.out > 0.005 ? days(r.due, AS_AT) : null; r.bucket = r.age == null ? null : r.age <= 0 ? 0 : r.age <= 30 ? 1 : r.age <= 60 ? 2 : r.age <= 90 ? 3 : 4; X[r.id] = r; });
+  D.po.forEach(p => { p.outUsd = p.outstanding_amount * p.exchange_rate; p.netUsd = (p.amount - (p.credited_amount || 0)) * p.exchange_rate; p.estUsd = p.estimate_amount * p.exchange_rate; });
+  D.rct.forEach(r => { const d = X[r.applied_to_id]; r.voy = d.voy; r.cust = d.cust; });
+  D.pay.forEach(p => { p.voy = X.po[p.po_id].voyage_id; });
+  const months = [...new Set(D.voy.map(v => ym(v.end_date)).concat(D.rec.map(r => ym(r.date)), D.po.map(p => ym(p.po_date))))].sort();
+  X.months = []; let [y, m] = months[0].split('-').map(Number); const last = months[months.length - 1];
+  for (;;) { const k = y + '-' + String(m).padStart(2, '0'); X.months.push(k); if (k >= last) break; if (++m > 12) { m = 1; y++; } }
+  S.from = X.months[0]; S.to = X.months[X.months.length - 1];
+}
+const BUCKETS = ['Not yet due', '1 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days'], BCLS = ['s4', 's3', 's2', 's1', 'sb'];
+const inV = id => { const v = X.voy[id], s = X.ves[v.vessel_id]; return (!S.cls || s.asset_class === S.cls) && (!S.vessel || v.vessel_id === S.vessel) && (!S.cust || v.charterer_id === S.cust); };
+const inP = d => { const k = ym(d); return k >= S.from && k <= S.to; };
+const F = {
+  voy: () => D.voy.filter(v => v.status !== 'Fixed' && inV(v.voyage_id) && inP(v.end_date)),
+  rec: () => D.rec.filter(r => inV(r.voy) && inP(r.date)),
+  po: () => D.po.filter(p => inV(p.voyage_id) && inP(p.po_date)),
+  rct: () => D.rct.filter(r => inV(r.voy) && inP(r.receipt_date)),
+  pay: () => D.pay.filter(p => inV(p.voy) && inP(p.payment_date)),
+};
+const vname = id => X.ves[X.voy[id].vessel_id].vessel_name, pname = id => X.pty[id].party_name;
+// Revenue, voyage costs and result of a voyage, so the three always appear side by side
+const vrev = v => v.gross_freight_usd + v.demurrage_usd, vcost = v => v.commission_usd + v.bunker_cost_usd + v.port_cost_usd + v.other_cost_usd;
+const sn = n => (n < 0 ? '−' : '') + n0(n);
+
+/* ---------- chart helpers ---------- */
+function bars(rows, o = {}) {      // rows: {label, sub, segs:[[value, cls]], text, mark, fn}
+  const max = Math.max(...rows.map(r => Math.max(sum(r.segs, s => Math.abs(s[0])), r.mark || 0)), 1e-9);
+  return rows.length ? `<div class="bars">${rows.map(r => `<div class="lab" title="${esc(r.label)}">${esc(r.label)}${r.sub ? `<div class="muted small">${esc(r.sub)}</div>` : ''}</div>
+    <div class="track" ${r.fn ? reg(r.fn) + ' tabindex="0" role="button"' : ''} title="${esc(r.tip || 'Open the documents behind this bar')}">${r.segs.map(([v, c, fn]) => `<div class="seg ${c}" style="width:${Math.abs(v) / max * 100}%" ${fn ? reg(fn) : ''}></div>`).join('')}${r.mark ? `<div class="mark" style="left:${r.mark / max * 100}%"></div>` : ''}</div>
+    <div class="num">${r.text}</div>`).join('')}</div>` : '<p class="empty">Nothing in this selection.</p>';
+}
+function columns(keys, series, fn) {  // series: [[label, cls, values]]
+  const max = Math.max(...series.flatMap(s => s[2]), 1e-9);
+  return `<div class="legend">${series.map(s => `<span><i class="seg ${s[1]}"></i>${s[0]}</span>`).join('')}</div>
+  <div class="cols">${keys.map((k, i) => `<div class="col" ${reg(() => fn(k))} tabindex="0" role="button" title="${ymLabel(k)}: ${series.map(s => s[0] + ' ' + sh(s[2][i])).join(', ')}">${series.map(s => `<div class="seg ${s[1]}" style="height:${s[2][i] / max * 100}%"></div>`).join('')}</div>`).join('')}</div>
+  <div class="colx">${keys.map(k => `<span>${MON[+k.slice(5) - 1]}</span>`).join('')}</div>`;
+}
+const card = (title, hint, body, src) => `<div class="card"><h2>${title}</h2><p class="hint">${hint}</p>${body}<div class="src">Source: ${src}</div></div>`;
+const kpi = (k, v, small, fn, cls = '') => `<button class="kpi" ${reg(fn)}><span class="k">${k}</span><b class="${cls}">${v}</b><small>${small}</small></button>`;
+
+/* ---------- drill-down lists ---------- */
+const LISTS = {
+  rec: { cols: [['Document', r => `${r.id}<div class="muted small">${r.kind} · ${esc(r.type)}</div>`, r => r.id], ['Charterer', r => esc(pname(r.cust)), r => pname(r.cust)], ['Vessel / voyage', r => `${esc(vname(r.voy))}<div class="muted small">${X.voy[r.voy].voyage_number}</div>`, r => vname(r.voy)], ['Date', r => dt(r.date), r => r.date], ['Due', r => dt(r.due), r => r.due], ['Amount', r => amt(r.amount, r.ccy), r => r.usd, 1], ['USD', r => n0(r.usd), r => r.usd, 1], ['Outstanding USD', r => n0(r.outUsd), r => r.outUsd, 1], ['Status', r => pillOf(r.status), r => r.status]],
+    total: rows => ['Total', '', '', '', '', '', n0(sum(rows, r => r.usd)), n0(sum(rows, r => r.outUsd)), ''], open: r => openDoc(r.kind === 'Invoice' ? 'inv' : 'dn', r.id) },
+  po: { cols: [['Purchase order', r => `${r.po_id}<div class="muted small">${esc(r.cost_category)}${r.port ? ' · ' + esc(r.port) : ''}</div>`, r => r.po_id], ['Vendor', r => esc(pname(r.vendor_id)), r => pname(r.vendor_id)], ['Vessel / voyage', r => `${esc(vname(r.voyage_id))}<div class="muted small">${X.voy[r.voyage_id].voyage_number}</div>`, r => vname(r.voyage_id)], ['Date', r => dt(r.po_date), r => r.po_date], ['Amount', r => amt(r.amount, r.currency), r => r.amount_usd, 1], ['USD', r => n0(r.amount_usd), r => r.amount_usd, 1], ['Outstanding USD', r => n0(r.outUsd), r => r.outUsd, 1], ['Status', r => pillOf(r.status), r => r.status]],
+    total: rows => ['Total', '', '', '', '', n0(sum(rows, r => r.amount_usd)), n0(sum(rows, r => r.outUsd)), ''], open: r => openDoc('po', r.po_id) },
+  voy: { cols: [['Voyage', r => `${r.voyage_number}<div class="muted small">${r.charter_type}</div>`, r => r.voyage_number], ['Vessel', r => esc(vname(r.voyage_id)), r => vname(r.voyage_id)], ['Charterer', r => esc(pname(r.charterer_id)), r => pname(r.charterer_id)], ['Route', r => r.load_port ? esc(r.load_port + ' to ' + r.discharge_port) : 'Time charter', r => r.load_port || ''], ['Ended', r => dt(r.end_date), r => r.end_date], ['Days', r => r.voyage_days, r => r.voyage_days, 1], ['Revenue', r => n0(vrev(r)), r => vrev(r), 1], ['Costs', r => n0(vcost(r)), r => vcost(r), 1], ['Result', r => sn(r.voyage_result_usd), r => r.voyage_result_usd, 1], ['TCE / day', r => (r.tce_usd_per_day < 0 ? '−' : '') + n0(r.tce_usd_per_day), r => r.tce_usd_per_day, 1], ['Status', r => pillOf(r.status), r => r.status]],
+    total: rows => ['Total', '', '', '', '', sum(rows, r => r.voyage_days).toFixed(1), n0(sum(rows, vrev)), n0(sum(rows, vcost)), sn(sum(rows, r => r.voyage_result_usd)), n0(sum(rows, r => r.voyage_result_usd) / (sum(rows, r => r.voyage_days) || 1)), ''], open: r => openDoc('voy', r.voyage_id) },
+  rct: { cols: [['Receipt', r => r.receipt_id, r => r.receipt_id], ['Date', r => dt(r.receipt_date), r => r.receipt_date], ['Charterer', r => esc(pname(r.cust)), r => pname(r.cust)], ['Applied to', r => `${r.applied_to_id}<div class="muted small">${r.applied_to_type}</div>`, r => r.applied_to_id], ['Amount', r => amt(r.amount, r.currency), r => r.amount_usd, 1], ['USD', r => n0(r.amount_usd), r => r.amount_usd, 1], ['Days from due', r => r.days_from_due, r => r.days_from_due, 1]],
+    total: rows => ['Total', '', '', '', '', n0(sum(rows, r => r.amount_usd)), ''], open: r => openDoc(r.applied_to_type === 'Invoice' ? 'inv' : 'dn', r.applied_to_id) },
+  pay: { cols: [['Payment', r => `${r.payment_id}<div class="muted small">${esc(r.payment_type)}</div>`, r => r.payment_id], ['Date', r => dt(r.payment_date), r => r.payment_date], ['Vendor', r => esc(pname(X.po[r.po_id].vendor_id)), r => pname(X.po[r.po_id].vendor_id)], ['Purchase order', r => `${r.po_id}<div class="muted small">${esc(X.po[r.po_id].cost_category)}</div>`, r => r.po_id], ['Amount', r => amt(r.amount, r.currency), r => r.amount_usd, 1], ['USD', r => (r.amount_usd < 0 ? '−' : '') + n0(r.amount_usd), r => r.amount_usd, 1]],
+    total: rows => ['Total', '', '', '', '', n0(sum(rows, r => r.amount_usd))], open: r => openDoc('po', r.po_id) },
+};
+function openList(title, kind, rows, note) { S.stack.push({ list: 1, title, kind, rows, note, sort: null, dir: 1 }); render(); }
+function openDoc(kind, id) { S.stack.push({ kind, id }); render(); }
+function listView(L) {
+  const def = LISTS[L.kind]; let rows = [...L.rows];
+  if (L.sort != null) rows.sort((a, b) => { const x = def.cols[L.sort][2](a), y = def.cols[L.sort][2](b); return (x > y ? 1 : x < y ? -1 : 0) * L.dir; });
+  return `<p class="muted">${rows.length} ${rows.length === 1 ? 'row' : 'rows'}${L.note ? ' · ' + L.note : ''}. Click a column heading to sort, or a row to open the document.</p>
+  <div class="scroll"><table><thead><tr>${def.cols.map((c, i) => `<th class="${c[3] ? 'num' : ''}" data-s="1" ${reg(() => { L.dir = L.sort === i ? -L.dir : 1; L.sort = i; render(); })}>${c[0]}${L.sort === i ? (L.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(r => `<tr class="click" ${reg(() => def.open(r))}>${def.cols.map(c => `<td class="${c[3] ? 'num' : ''}">${c[1](r)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${def.cols.length}" class="empty">No documents.</td></tr>`}
+  ${rows.length ? `<tr class="total">${def.total(rows).map((c, i) => `<td class="${def.cols[i][3] ? 'num' : ''}">${c}</td>`).join('')}</tr>` : ''}</tbody></table></div>`;
+}
+
+/* ---------- document details ---------- */
+const fact = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+const go = (kind, id, text) => `<button class="link" ${reg(() => openDoc(kind, id))}>${esc(text || id)}</button>`;
+const mini = (head, rows, empty) => rows.length ? `<div class="scroll"><table><thead><tr>${head.map(h => `<th class="${h[1] ? 'num' : ''}">${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${head[i][1] ? 'num' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
+function cpFacts(cp) {
+  const terms = cp.freight_basis === 'Worldscale' ? `Worldscale ${cp.worldscale_points} on flat ${cp.worldscale_flat_rate}` : cp.freight_basis === 'Lumpsum' ? 'Lumpsum ' + amt(cp.lumpsum_amount, cp.currency) : cp.freight_basis === 'Rate per mt' ? amt(cp.rate_per_mt, cp.currency) + ' per mt' : amt(cp.hire_per_day, cp.currency) + ' per day';
+  return `<div class="card"><h2>Charter party ${cp.cp_id}</h2><div class="facts" style="margin-top:8px">${fact('Form and date', esc(cp.cp_form) + ', ' + dt(cp.cp_date))}${fact('Freight terms', esc(terms))}${fact('Commission', cp.commission_pct + '%')}${cp.laytime_allowed_hours ? fact('Laytime allowed', cp.laytime_allowed_hours + ' hours') + fact('Demurrage per day', amt(cp.demurrage_rate_per_day, cp.currency)) : ''}${fact('Payment terms', esc(cp.freight_payment_terms))}</div></div>`;
+}
+function voyFacts(v) { const s = X.ves[v.vessel_id]; return `<div class="card"><h2>Voyage ${go('voy', v.voyage_id, v.voyage_number)}</h2><div class="facts" style="margin-top:8px">${fact('Vessel', esc(s.vessel_name))}${fact('Asset class', s.asset_class)}${fact('Route', v.load_port ? esc(v.load_port + ' to ' + v.discharge_port) : 'Time charter')}${fact('Cargo', v.cargo ? esc(v.cargo) + (v.bl_quantity_mt ? ', ' + n0(v.bl_quantity_mt) + ' mt' : '') : '—')}${fact('Period', dt(v.start_date) + ' to ' + dt(v.end_date))}${fact('Status', pillOf(v.status))}</div></div>`; }
+function recDetail(r) {
+  const rc = X.rctBy[r.id] || [], cn = X.cnBy[r.id] || [], dns = r.kind === 'Invoice' ? (X.dnByInv[r.id] || []) : [], v = X.voy[r.voy];
+  return `<div class="card"><div class="facts">${fact(r.kind, r.id)}${fact('Charterer', esc(pname(r.cust)))}${fact('Charge', esc(r.type))}${fact('Date', dt(r.date))}${fact('Due', dt(r.due))}${fact('Status', pillOf(r.status))}</div><p style="margin:10px 0 0">${esc(r.desc)}</p>${r.inv ? `<p style="margin:8px 0 0">Raised against freight invoice ${go('inv', r.inv)}</p>` : ''}</div>
+  <div class="card"><h2>Settlement</h2><div class="facts" style="margin-top:8px">${fact('Amount', `<span class="big">${amt(r.amount, r.ccy)}</span>`)}${fact('Exchange rate', r.rate)}${fact('In USD', usd(r.usd))}${fact('Credited', amt(r.credited, r.ccy))}${fact('Received', amt(r.received, r.ccy))}${fact('Outstanding', `<span class="big ${r.out > 0.005 ? 'neg' : 'pos'}">${amt(r.out, r.ccy)}</span>`)}${r.age != null ? fact('Days past due', r.age > 0 ? r.age : 'Not yet due') : ''}</div></div>
+  <div class="card"><h2>Receipts</h2>${mini([['Receipt'], ['Date'], ['Amount', 1], ['Rate', 1], ['USD', 1], ['Days from due', 1], ['Exchange gain or loss', 1], ['Bank reference']], rc.map(x => [x.receipt_id, dt(x.receipt_date), amt(x.amount, x.currency), x.exchange_rate, n0(x.amount_usd), x.days_from_due, (x.fx_gain_loss_usd < 0 ? '−' : '') + n0(x.fx_gain_loss_usd), x.bank_reference]), 'No money has been received against this document.')}</div>
+  ${cn.length ? `<div class="card"><h2>Credit notes</h2>${mini([['Credit note'], ['Date'], ['Reason'], ['Amount', 1], ['USD', 1]], cn.map(x => [x.credit_note_id, dt(x.credit_note_date), esc(x.reason), amt(x.amount, x.currency), n0(x.amount_usd)]), '')}</div>` : ''}
+  ${dns.length ? `<div class="card"><h2>Debit notes raised against this invoice</h2>${mini([['Debit note'], ['Date'], ['Reason'], ['Amount', 1], ['Outstanding', 1], ['Status']], dns.map(x => [go('dn', x.debit_note_id), dt(x.debit_note_date), esc(x.reason), amt(x.amount, x.currency), amt(x.outstanding_amount, x.currency), pillOf(x.status)]), '')}</div>` : ''}
+  ${voyFacts(v)}${cpFacts(X.cp[v.cp_id])}`;
+}
+function poDetail(p) {
+  const py = X.payBy[p.po_id] || [], cn = X.cnBy[p.po_id] || [], v = X.voy[p.voyage_id], vr = p.amount - p.estimate_amount, port = p.cost_category === 'Port disbursement';
+  return `<div class="card"><div class="facts">${fact('Purchase order', p.po_id)}${fact('Vendor', esc(pname(p.vendor_id)))}${fact('Vendor type', esc(X.pty[p.vendor_id].party_type))}${fact('Cost category', esc(p.cost_category))}${p.port ? fact('Port', esc(p.port)) : ''}${fact('Date', dt(p.po_date))}${fact('Status', pillOf(p.status))}</div><p style="margin:10px 0 0">${esc(p.description)}</p></div>
+  <div class="card"><h2>Amount and settlement</h2><div class="facts" style="margin-top:8px">${port ? fact('Agent estimate', amt(p.estimate_amount, p.currency)) : ''}${fact(port ? 'Actual' : 'Amount', `<span class="big">${amt(p.amount, p.currency)}</span>`)}${port ? fact('Actual against estimate', `<span class="${vr > 0 ? 'neg' : 'pos'}">${vr > 0 ? '+' : vr < 0 ? '−' : ''}${amt(Math.abs(vr), p.currency)} (${pct(vr, p.estimate_amount)})</span>`) : ''}${fact('Exchange rate', p.exchange_rate)}${fact('In USD', usd(p.amount_usd))}${fact('Credited', amt(p.credited_amount || 0, p.currency))}${fact('Paid', amt(p.paid_amount, p.currency))}${fact('Outstanding', `<span class="big ${Math.abs(p.outstanding_amount) > 0.005 ? 'neg' : 'pos'}">${amt(p.outstanding_amount, p.currency)}</span>`)}</div></div>
+  <div class="card"><h2>Payments</h2>${mini([['Payment'], ['Date'], ['Type'], ['Amount', 1], ['Rate', 1], ['USD', 1], ['Approved by'], ['Bank reference']], py.map(x => [x.payment_id, dt(x.payment_date), esc(x.payment_type), amt(x.amount, x.currency), x.exchange_rate, (x.amount_usd < 0 ? '−' : '') + n0(x.amount_usd), esc(x.approved_by), x.bank_reference]), 'Nothing has been paid against this purchase order.')}</div>
+  ${cn.length ? `<div class="card"><h2>Vendor credit notes</h2>${mini([['Credit note'], ['Date'], ['Reason'], ['Amount', 1], ['USD', 1]], cn.map(x => [x.credit_note_id, dt(x.credit_note_date), esc(x.reason), amt(x.amount, x.currency), n0(x.amount_usd)]), '')}</div>` : ''}
+  ${voyFacts(v)}`;
+}
+function voyDetail(v) {
+  const rec = D.rec.filter(r => r.voy === v.voyage_id), pos = D.po.filter(p => p.voyage_id === v.voyage_id);
+  const rows = [['Freight or hire', v.gross_freight_usd], ['Demurrage', v.demurrage_usd], ['Commission', -v.commission_usd], ['Bunkers', -v.bunker_cost_usd], ['Port costs', -v.port_cost_usd], ['Other voyage costs', -v.other_cost_usd]];
+  return `${voyFacts(v).replace(/<button class="link"[^>]*>([^<]*)<\/button>/, '$1')}
+  <div class="card"><h2>Voyage result</h2>${mini([[''], ['USD', 1]], rows.map(r => [r[0], (r[1] < 0 ? '−' : '') + n0(r[1])]).concat([['<b>Voyage result</b>', '<b>' + usd(v.voyage_result_usd) + '</b>'], [`TCE per day over ${v.voyage_days} days`, usd(v.tce_usd_per_day)], ['Market benchmark for the class', usd(MARKET[X.ves[v.vessel_id].asset_class])]]), '')}</div>
+  <div class="card"><h2>Invoices and debit notes</h2>${mini([['Document'], ['Type'], ['Date'], ['Amount', 1], ['Outstanding', 1], ['Status']], rec.map(r => [go(r.kind === 'Invoice' ? 'inv' : 'dn', r.id), esc(r.kind + ' · ' + r.type), dt(r.date), amt(r.amount, r.ccy), amt(r.out, r.ccy), pillOf(r.status)]), 'Nothing has been billed on this voyage yet.')}</div>
+  <div class="card"><h2>Purchase orders</h2>${mini([['Purchase order'], ['Category'], ['Vendor'], ['Amount', 1], ['Outstanding', 1], ['Status']], pos.map(p => [go('po', p.po_id), esc(p.cost_category + (p.port ? ' · ' + p.port : '')), esc(pname(p.vendor_id)), amt(p.amount, p.currency), amt(p.outstanding_amount, p.currency), pillOf(p.status)]), 'No purchase orders on this voyage yet.')}</div>
+  ${cpFacts(X.cp[v.cp_id])}`;
+}
+function drawer() {
+  const top = S.stack[S.stack.length - 1]; if (!top) return '';
+  const names = { inv: 'Invoice', dn: 'Debit note', po: 'Purchase order', voy: 'Voyage' };
+  const title = top.list ? top.title : top.kind === 'voy' ? 'Voyage ' + X.voy[top.id].voyage_number : names[top.kind] + ' ' + top.id;
+  const body = top.list ? listView(top) : top.kind === 'po' ? poDetail(X.po[top.id]) : top.kind === 'voy' ? voyDetail(X.voy[top.id]) : recDetail(X[top.id]);
+  return `<div class="shade" ${reg(() => { S.stack = []; render(); })}></div><aside class="drawer" role="dialog" aria-label="${esc(title)}"><div class="dh"><div><div class="crumb">${top.list ? 'Documents behind the figure' : 'Document detail'} · level ${S.stack.length}</div><h2>${esc(title)}</h2></div>
+  <div style="display:flex;gap:6px">${S.stack.length > 1 ? `<button class="btn" ${reg(() => { S.stack.pop(); render(); })}>Back</button>` : ''}<button class="btn primary" ${reg(() => { S.stack = []; render(); })}>Close</button></div></div><div class="db">${body}</div></aside>`;
+}
+
+/* ---------- pages ---------- */
+function byMonth(rows, dateKey, val) { const m = {}; rows.forEach(r => { const k = ym(r[dateKey]); m[k] = (m[k] || 0) + val(r); }); return m; }
+const scopeMonths = () => X.months.filter(k => k >= S.from && k <= S.to);
+function tceBars(voys) {
+  return bars(D.ves.map(s => { const vs = voys.filter(v => v.vessel_id === s.vessel_id); if (!vs.length) return null; const t = sum(vs, v => v.voyage_result_usd) / sum(vs, v => v.voyage_days), mk = MARKET[s.asset_class];
+    return { label: s.vessel_name, sub: s.asset_class, segs: [[Math.max(t, 0), t >= mk ? 's1' : 's3']], mark: mk, text: `${usd(t)}<div class="small ${t >= mk ? 'pos' : 'neg'}">${t >= mk ? '+' : '−'}${pct(Math.abs(t - mk), mk)} vs market</div>`, fn: () => openList('Voyages of ' + s.vessel_name, 'voy', vs), tip: 'Open the voyages of this vessel' }; }).filter(Boolean).sort((a, b) => b.segs[0][0] - a.segs[0][0]));
+}
+function pOverview() {
+  const voys = F.voy(), rec = F.rec(), po = F.po(), rct = F.rct(), pay = F.pay();
+  const billed = sum(rec, r => r.usd), res = sum(voys, v => v.voyage_result_usd), dys = sum(voys, v => v.voyage_days), rout = sum(rec, r => r.outUsd), over = rec.filter(r => r.age > 0), pout = sum(po, p => p.outUsd), cin = sum(rct, r => r.amount_usd), cout = sum(pay, p => p.amount_usd);
+  document.documentElement.dataset.totals = JSON.stringify({ billed: Math.round(billed), recv_out: Math.round(rout), pay_out: Math.round(pout), receipts: Math.round(cin), payments: Math.round(cout), result: Math.round(res), tce: Math.round(res / (dys || 1)) });
+  const mk = scopeMonths(), mi = byMonth(rct, 'receipt_date', r => r.amount_usd), mo = byMonth(pay, 'payment_date', p => p.amount_usd);
+  const worst = [...over].sort((a, b) => b.outUsd - a.outUsd).slice(0, 8);
+  return `<div><h1>Overview</h1><p class="lede">Earnings, money owed to us and money we owe, for the selection above. Click any figure, bar or row to see the documents behind it.</p></div>
+  <div class="kpis">${kpi('Revenue', sh(sum(voys, vrev)), `${voys.length} voyages · billed ${sh(billed)}`, () => openList('Voyages in the selection', 'voy', voys))}
+  ${kpi('Voyage costs', sh(sum(voys, vcost)), `Bunkers ${sh(sum(voys, v => v.bunker_cost_usd))} · port ${sh(sum(voys, v => v.port_cost_usd))}`, () => { const ids = new Set(voys.map(v => v.voyage_id)); openList('Purchase orders on these voyages', 'po', D.po.filter(p => ids.has(p.voyage_id)), 'bunker cost on a voyage is consumption × price, so it differs from the stems ordered'); })}
+  ${kpi('Voyage result', sh(res), `Revenue − costs · ${pct(res, sum(voys, vrev))} of revenue`, () => openList('Voyages in the selection', 'voy', voys))}
+  ${kpi('Fleet TCE per day', usd(res / (dys || 1)), 'Voyage result ÷ voyage days', () => openList('Voyages in the selection', 'voy', voys))}
+  ${kpi('Receivables outstanding', sh(rout), `${sh(sum(over, r => r.outUsd))} overdue on ${over.length} documents`, () => openList('Outstanding invoices and debit notes', 'rec', rec.filter(r => r.out > 0.005)), sum(over, r => r.outUsd) > 0 ? 'neg' : '')}
+  ${kpi('Payables outstanding', sh(pout), `${po.filter(p => Math.abs(p.outstanding_amount) > 0.005).length} purchase orders unpaid`, () => openList('Outstanding purchase orders', 'po', po.filter(p => Math.abs(p.outstanding_amount) > 0.005)))}
+  ${kpi('Net cash', sh(cin - cout), `In ${sh(cin)} · out ${sh(cout)}`, () => openList('Receipts in the selection', 'rct', rct), cin - cout < 0 ? 'neg' : '')}</div>
+  <div class="grid2">${card('Cash received and paid by month', 'Click a month to list its receipts.', columns(mk, [['Received', 's1', mk.map(k => mi[k] || 0)], ['Paid', 's3', mk.map(k => Math.max(mo[k] || 0, 0))]], k => openList('Receipts in ' + ymLabel(k), 'rct', rct.filter(r => ym(r.receipt_date) === k), 'payments that month: ' + usd(mo[k] || 0))), 'receipts, payments')}
+  ${card('TCE per day by vessel', 'The black line is the market benchmark for the vessel’s class. Click a bar for its voyages.', tceBars(voys), 'voyages')}</div>
+  <div class="card"><h2>Largest overdue receivables</h2><p class="hint">Click a row to open the document, its receipts and its charter party.</p>${worst.length ? `<div class="scroll"><table><thead><tr><th>Document</th><th>Charterer</th><th>Vessel / voyage</th><th>Due</th><th class="num">Days overdue</th><th class="num">Outstanding USD</th><th>Status</th></tr></thead><tbody>${worst.map(r => `<tr class="click" ${reg(() => openDoc(r.kind === 'Invoice' ? 'inv' : 'dn', r.id))}><td>${r.id}<div class="muted small">${r.kind} · ${esc(r.type)}</div></td><td>${esc(pname(r.cust))}</td><td>${esc(vname(r.voy))}<div class="muted small">${X.voy[r.voy].voyage_number}</div></td><td>${dt(r.due)}</td><td class="num">${r.age}</td><td class="num">${n0(r.outUsd)}</td><td>${pillOf(r.status)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nothing is overdue in this selection.</p>'}<div class="src">Source: invoices, debit_notes, receipts, credit_notes</div></div>`;
+}
+function pProfit() {
+  const voys = F.voy(), mk = scopeMonths(), rev = sum(voys, v => v.gross_freight_usd), dem = sum(voys, v => v.demurrage_usd), com = sum(voys, v => v.commission_usd), bun = sum(voys, v => v.bunker_cost_usd), prt = sum(voys, v => v.port_cost_usd), oth = sum(voys, v => v.other_cost_usd), res = sum(voys, v => v.voyage_result_usd), dys = sum(voys, v => v.voyage_days);
+  const mr = byMonth(voys, 'end_date', v => v.voyage_result_usd), mrev = byMonth(voys, 'end_date', vrev), mcost = byMonth(voys, 'end_date', vcost);
+  const wf = [['Freight and hire', rev, 0, 's1'], ['Demurrage', dem, rev, 's2'], ['Commission', com, rev + dem - com, 'sb'], ['Bunkers', bun, rev + dem - com - bun, 'sb'], ['Port costs', prt, rev + dem - com - bun - prt, 'sb'], ['Other voyage costs', oth, res, 'sb'], ['Voyage result', res, 0, 'sg']];
+  const cats = { 'Commission': ['Commission'], 'Bunkers': ['Bunkers'], 'Port costs': ['Port disbursement', 'Towage'], 'Other voyage costs': ['Tank cleaning', 'Cargo survey'] }, vids = new Set(voys.map(v => v.voyage_id));
+  const cls = [...new Set(D.ves.map(s => s.asset_class))].map(c => { const vs = voys.filter(v => X.ves[v.vessel_id].asset_class === c); return vs.length ? [c, vs] : null; }).filter(Boolean);
+  const top = [...voys].sort((a, b) => b.tce_usd_per_day - a.tce_usd_per_day);
+  return `<div><h1>Profitability</h1><p class="lede">Voyage result and time charter equivalent (TCE) per day. A voyage counts in the month it ends.</p></div>
+  <div class="kpis">${kpi('Revenue', sh(rev + dem), `Freight and hire ${sh(rev)} · demurrage ${sh(dem)}`, () => openList('Voyages in the selection', 'voy', voys))}${kpi('Voyage costs', sh(com + bun + prt + oth), `Bunkers ${sh(bun)} · port ${sh(prt)}`, () => openList('Purchase orders on these voyages', 'po', D.po.filter(p => vids.has(p.voyage_id))))}${kpi('Voyage result', sh(res), pct(res, rev + dem) + ' of revenue', () => openList('Voyages in the selection', 'voy', voys))}${kpi('Fleet TCE per day', usd(res / (dys || 1)), `${n0(dys)} voyage days`, () => openList('Voyages by TCE', 'voy', top))}</div>
+  <div class="grid2">${card('TCE per day by vessel', 'Black line: market benchmark for the class. Click a bar for the vessel’s voyages.', tceBars(voys), 'voyages')}
+  ${card('From revenue to voyage result', 'Each cost steps down from revenue. Click a cost to see its purchase orders.', bars(wf.map(([l, v, off, c]) => ({ label: l, segs: [[off, 'gap'], [v, c]], text: (c === 'sb' ? '−' : '') + sh(v), fn: cats[l] ? () => openList(l + ': purchase orders', 'po', D.po.filter(p => vids.has(p.voyage_id) && cats[l].includes(p.cost_category)), l === 'Bunkers' ? 'bunker cost on the voyage is consumption × price, so it differs from the stems ordered' : '') : () => openList('Voyages in the selection', 'voy', voys) }))), 'voyages, purchase_orders, credit_notes, debit_notes')}</div>
+  <div class="grid2">${card('Revenue, costs and result by month', 'Result = revenue − costs. Click a month to list the voyages that ended in it.', columns(mk, [['Revenue', 's1', mk.map(k => mrev[k] || 0)], ['Costs', 's3', mk.map(k => mcost[k] || 0)], ['Result', 'sg', mk.map(k => Math.max(mr[k] || 0, 0))]], k => openList('Voyages ended in ' + ymLabel(k), 'voy', voys.filter(v => ym(v.end_date) === k))), 'voyages')}
+  ${card('By asset class', 'Click a row for the voyages of the class.', `<div class="scroll"><table><thead><tr><th>Asset class</th><th class="num">Voyages</th><th class="num">Revenue</th><th class="num">Costs</th><th class="num">Result</th><th class="num">TCE / day</th><th class="num">Market</th></tr></thead><tbody>${cls.map(([c, vs]) => { const t = sum(vs, v => v.voyage_result_usd) / sum(vs, v => v.voyage_days); return `<tr class="click" ${reg(() => openList(c + ' voyages', 'voy', vs))}><td>${c}</td><td class="num">${vs.length}</td><td class="num">${sh(sum(vs, vrev))}</td><td class="num">${sh(sum(vs, vcost))}</td><td class="num">${sh(sum(vs, v => v.voyage_result_usd))}</td><td class="num ${t >= MARKET[c] ? 'pos' : 'neg'}">${n0(t)}</td><td class="num muted">${n0(MARKET[c])}</td></tr>`; }).join('')}</tbody></table></div>`, 'voyages, vessels')}</div>
+  <div class="card"><h2>Best and worst voyages by TCE</h2><p class="hint">Click a voyage to open its result, invoices, debit notes and purchase orders.</p><div class="scroll"><table><thead><tr><th>Voyage</th><th>Vessel</th><th>Charterer</th><th>Route</th><th class="num">Days</th><th class="num">Revenue</th><th class="num">Costs</th><th class="num">Result</th><th class="num">TCE / day</th></tr></thead><tbody>${top.slice(0, 5).concat(top.length > 10 ? top.slice(-5) : []).map(v => `<tr class="click" ${reg(() => openDoc('voy', v.voyage_id))}><td>${v.voyage_number}</td><td>${esc(vname(v.voyage_id))}</td><td>${esc(pname(v.charterer_id))}</td><td>${v.load_port ? esc(v.load_port + ' to ' + v.discharge_port) : 'Time charter'}</td><td class="num">${v.voyage_days}</td><td class="num">${n0(vrev(v))}</td><td class="num">${n0(vcost(v))}</td><td class="num">${sn(v.voyage_result_usd)}</td><td class="num ${v.tce_usd_per_day >= MARKET[X.ves[v.vessel_id].asset_class] ? 'pos' : 'neg'}">${(v.tce_usd_per_day < 0 ? '−' : '') + n0(v.tce_usd_per_day)}</td></tr>`).join('')}</tbody></table></div><p style="margin:10px 0 0"><button class="link" ${reg(() => openList('All voyages in the selection', 'voy', voys))}>Open all ${voys.length} voyages</button></p><div class="src">Source: voyages</div></div>`;
+}
+function pRecv() {
+  const rec = F.rec(), rct = F.rct(), open = rec.filter(r => r.out > 0.005), over = open.filter(r => r.age > 0), billed = sum(rec, r => r.usd), cred = sum(rec, r => r.credited * r.rate), got = sum(rec, r => r.received * r.rate), out = sum(rec, r => r.outUsd);
+  const late = sum(rct, r => r.days_from_due * r.amount_usd) / (sum(rct, r => r.amount_usd) || 1);
+  const custs = [...new Set(open.map(r => r.cust))].map(c => { const rs = open.filter(r => r.cust === c); return { c, rs, tot: sum(rs, r => r.outUsd) }; }).sort((a, b) => b.tot - a.tot);
+  const lateBy = [...new Set(rct.map(r => r.cust))].map(c => { const rs = rct.filter(r => r.cust === c); return { c, rs, d: sum(rs, r => r.days_from_due * r.amount_usd) / sum(rs, r => r.amount_usd) }; }).sort((a, b) => b.d - a.d);
+  const dem = rec.filter(r => r.kind === 'Debit note'), byReason = [...new Set(dem.map(r => r.type))].map(t => [t, dem.filter(r => r.type === t)]);
+  return `<div><h1>Receivables</h1><p class="lede">Invoices and debit notes to charterers, what has been received, and what is still owed as at ${dt(AS_AT)}.</p></div>
+  <div class="kpis">${kpi('Billed', sh(billed), `${rec.filter(r => r.kind === 'Invoice').length} invoices · ${dem.length} debit notes`, () => openList('Invoices and debit notes billed', 'rec', rec))}${kpi('Credited', sh(cred), 'Customer credit notes', () => openList('Documents with a credit note', 'rec', rec.filter(r => r.credited > 0)))}${kpi('Received', sh(got), pct(got, billed - cred) + ' of net billed', () => openList('Receipts in the selection', 'rct', rct))}${kpi('Outstanding', sh(out), `${open.length} documents`, () => openList('Outstanding invoices and debit notes', 'rec', open))}${kpi('Overdue', sh(sum(over, r => r.outUsd)), `${over.length} documents past due`, () => openList('Overdue invoices and debit notes', 'rec', over), over.length ? 'neg' : '')}${kpi('Average days from due', late.toFixed(1), 'Weighted by amount received', () => openList('Receipts in the selection', 'rct', rct))}</div>
+  <div class="grid2">${card('Outstanding by charterer and age', 'Click a bar for the charterer’s open documents.', `<div class="legend">${BUCKETS.map((b, i) => `<span><i class="seg ${BCLS[i]}"></i>${b}</span>`).join('')}</div>` + bars(custs.map(x => ({ label: pname(x.c), segs: BUCKETS.map((b, i) => [sum(x.rs.filter(r => r.bucket === i), r => r.outUsd), BCLS[i]]), text: sh(x.tot), fn: () => openList('Outstanding: ' + pname(x.c), 'rec', x.rs) }))), 'invoices, debit_notes, receipts, credit_notes')}
+  ${card('How late each charterer pays', 'Average days from due date to receipt, weighted by amount. Click for the receipts.', bars(lateBy.map(x => ({ label: pname(x.c), segs: [[Math.max(x.d, 0), x.d > 10 ? 'sb' : x.d > 3 ? 's2' : 's4']], text: x.d.toFixed(1) + ' days', fn: () => openList('Receipts from ' + pname(x.c), 'rct', x.rs) }))), 'receipts')}</div>
+  <div class="grid2">${card('Debit notes: raised against collected', 'Demurrage is disputed more often than freight. Click a bar for the debit notes.', `<div class="legend"><span><i class="seg s1"></i>Collected</span><span><i class="seg sb"></i>Outstanding</span></div>` + bars(byReason.map(([t, rs]) => ({ label: t, sub: rs.length + ' debit notes', segs: [[sum(rs, r => r.received * r.rate), 's1'], [sum(rs, r => r.outUsd), 'sb']], text: `${sh(sum(rs, r => r.usd))}<div class="small muted">${pct(sum(rs, r => r.received * r.rate), sum(rs, r => r.usd))} collected</div>`, fn: () => openList(t + ' debit notes', 'rec', rs) }))), 'debit_notes, receipts')}
+  ${card('Ageing summary', 'Click a row for the documents in that age band.', `<div class="scroll"><table><thead><tr><th>Age band</th><th class="num">Documents</th><th class="num">Outstanding USD</th><th class="num">Share</th></tr></thead><tbody>${BUCKETS.map((b, i) => { const rs = open.filter(r => r.bucket === i); return `<tr class="click" ${reg(() => openList('Outstanding: ' + b.toLowerCase(), 'rec', rs))}><td>${b}</td><td class="num">${rs.length}</td><td class="num">${n0(sum(rs, r => r.outUsd))}</td><td class="num">${pct(sum(rs, r => r.outUsd), out)}</td></tr>`; }).join('')}<tr class="total"><td>Total</td><td class="num">${open.length}</td><td class="num">${n0(out)}</td><td class="num"></td></tr></tbody></table></div>`, 'invoices, debit_notes')}</div>
+  <div class="card"><h2>All invoices and debit notes</h2><p class="hint">Open the full list to sort it, then click a row for the document, its receipts, credit notes and charter party.</p><div class="kpis">${['Paid', 'Part paid, overdue', 'Overdue', 'Open'].map(s => { const rs = rec.filter(r => r.status === s); return kpi(s, rs.length, sh(sum(rs, r => r.usd)) + ' billed', () => openList(s + ' invoices and debit notes', 'rec', rs)); }).join('')}</div><div class="src">Source: invoices, debit_notes</div></div>`;
+}
+function pPay() {
+  const po = F.po(), pay = F.pay(), open = po.filter(p => Math.abs(p.outstanding_amount) > 0.005), ord = sum(po, p => p.amount_usd), cred = sum(po, p => (p.credited_amount || 0) * p.exchange_rate), paid = sum(po, p => p.paid_amount * p.exchange_rate), out = sum(po, p => p.outUsd);
+  const port = po.filter(p => p.cost_category === 'Port disbursement'), pe = sum(port, p => p.estUsd), pa = sum(port, p => p.amount_usd);
+  const types = [...new Set(open.map(p => X.pty[p.vendor_id].party_type))].map(t => { const rs = open.filter(p => X.pty[p.vendor_id].party_type === t); return { t, rs, v: sum(rs, p => p.outUsd) }; }).sort((a, b) => b.v - a.v);
+  const ports = [...new Set(port.map(p => p.port))].map(n => { const rs = port.filter(p => p.port === n), e = sum(rs, p => p.estUsd), a = sum(rs, p => p.amount_usd); return { n, rs, e, a }; }).sort((a, b) => (b.a - b.e) / b.e - (a.a - a.e) / a.e);
+  const agents = [...new Set(port.map(p => p.vendor_id))].map(id => { const rs = port.filter(p => p.vendor_id === id), e = sum(rs, p => p.estUsd), a = sum(rs, p => p.amount_usd); return { id, rs, e, a, adv: sum(rs.flatMap(p => (X.payBy[p.po_id] || []).filter(x => x.payment_type === 'Advance')), x => x.amount_usd), o: sum(rs, p => p.outUsd), cr: sum(rs, p => (p.credited_amount || 0) * p.exchange_rate) }; }).sort((a, b) => b.a - a.a);
+  const cats = [...new Set(po.map(p => p.cost_category))].map(c => { const rs = po.filter(p => p.cost_category === c); return { c, rs, v: sum(rs, p => p.amount_usd) }; }).sort((a, b) => b.v - a.v);
+  return `<div><h1>Payables and port cost</h1><p class="lede">Purchase orders to port agents, bunker suppliers, brokers and other vendors, what has been paid, and how agent estimates compare with actual cost.</p></div>
+  <div class="kpis">${kpi('Ordered', sh(ord), `${po.length} purchase orders`, () => openList('Purchase orders in the selection', 'po', po))}${kpi('Vendor credits', sh(cred), 'Credit notes received', () => openList('Purchase orders with a credit note', 'po', po.filter(p => p.credited_amount > 0)))}${kpi('Paid', sh(paid), `${pay.length} payments in the period`, () => openList('Payments in the selection', 'pay', pay))}${kpi('Outstanding', sh(out), `${open.length} purchase orders`, () => openList('Outstanding purchase orders', 'po', open))}${kpi('Port cost against estimate', (pa >= pe ? '+' : '−') + pct(Math.abs(pa - pe), pe), `Actual ${sh(pa)} · estimate ${sh(pe)}`, () => openList('Port disbursement purchase orders', 'po', port), pa > pe ? 'neg' : 'pos')}</div>
+  <div class="grid2">${card('Outstanding by vendor type', 'Click a bar for the unpaid purchase orders.', bars(types.map(x => ({ label: x.t, sub: x.rs.length + ' purchase orders', segs: [[Math.abs(x.v), 's1']], text: sh(x.v), fn: () => openList('Outstanding: ' + x.t.toLowerCase(), 'po', x.rs) }))), 'purchase_orders, payments, credit_notes')}
+  ${card('Spend by cost category', 'Click a bar for the purchase orders in the category.', bars(cats.map(x => ({ label: x.c, sub: x.rs.length + ' purchase orders', segs: [[x.v, 's2']], text: sh(x.v), fn: () => openList(x.c + ' purchase orders', 'po', x.rs) }))), 'purchase_orders')}</div>
+  ${card('Port cost: actual against agent estimate, by port', 'Ports where actual cost ran furthest over the estimate come first. The black line is the estimate. Click a bar for the port’s purchase orders.', bars(ports.map(x => ({ label: x.n, sub: x.rs.length + ' calls', segs: [[x.a, x.a > x.e * 1.1 ? 'sb' : x.a > x.e ? 's2' : 's1']], mark: x.e, text: `${sh(x.a)}<div class="small ${x.a > x.e ? 'neg' : 'pos'}">${x.a >= x.e ? '+' : '−'}${pct(Math.abs(x.a - x.e), x.e)}</div>`, fn: () => openList('Port disbursements at ' + x.n, 'po', x.rs) }))), 'purchase_orders (estimate_amount, amount)')}
+  <div class="card"><h2>Port agents: estimate, actual, advance and balance</h2><p class="hint">Agents receive an advance of 80% of the estimate before arrival, then a final settlement. Click a row for the agent’s purchase orders.</p><div class="scroll"><table><thead><tr><th>Port agent</th><th class="num">Calls</th><th class="num">Estimate USD</th><th class="num">Actual USD</th><th class="num">Variance</th><th class="num">Credit notes</th><th class="num">Advances</th><th class="num">Outstanding</th></tr></thead><tbody>${agents.map(x => `<tr class="click" ${reg(() => openList('Purchase orders: ' + pname(x.id), 'po', x.rs))}><td>${esc(pname(x.id))}</td><td class="num">${x.rs.length}</td><td class="num">${n0(x.e)}</td><td class="num">${n0(x.a)}</td><td class="num ${x.a > x.e ? 'neg' : 'pos'}">${x.a >= x.e ? '+' : '−'}${pct(Math.abs(x.a - x.e), x.e)}</td><td class="num">${n0(x.cr)}</td><td class="num">${n0(x.adv)}</td><td class="num">${(x.o < 0 ? '−' : '') + n0(x.o)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No port disbursements in this selection.</td></tr>'}</tbody></table></div><div class="src">Source: purchase_orders, payments, credit_notes</div></div>`;
+}
+
+/* ---------- shell ---------- */
+const PAGES = { overview: ['Overview', pOverview], profitability: ['Profitability', pProfit], receivables: ['Receivables', pRecv], payables: ['Payables', pPay] };
+function render() {
+  REG = [];
+  const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
+  const vessels = D.ves.filter(s => !S.cls || s.asset_class === S.cls), custs = D.pty.filter(p => p.party_type === 'Charterer');
+  const filtered = S.cls || S.vessel || S.cust || S.from !== X.months[0] || S.to !== X.months[X.months.length - 1];
+  $('#app').innerHTML = `<header class="top"><div class="wrap"><div class="brand"><span class="chip"><img src="__LOGO__" alt="MindPact"></span><b>MINDPACT</b><span>| Shipping finance dashboard</span></div>
+    <form class="search" id="search"><input id="q" placeholder="Find a document, e.g. INV-26-00042" aria-label="Find a document or voyage number" value=""><button class="btn primary">Open</button></form></div></header>
+  <nav class="tabs"><div class="wrap">${Object.entries(PAGES).map(([k, [t]]) => `<button class="tab" ${reg(() => { S.page = k; S.msg = ''; try { location.hash = k; } catch (e) {} render(); window.scrollTo(0, 0); })} ${S.page === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</div></nav>
+  <div class="wrap"><div class="filters">
+    <label>From<select id="f-from" data-f="from">${X.months.map(k => opt(k, ymLabel(k), S.from)).join('')}</select></label>
+    <label>To<select id="f-to" data-f="to">${X.months.map(k => opt(k, ymLabel(k), S.to)).join('')}</select></label>
+    <label>Asset class<select id="f-cls" data-f="cls">${opt('', 'All classes', S.cls)}${[...new Set(D.ves.map(s => s.asset_class))].map(c => opt(c, c, S.cls)).join('')}</select></label>
+    <label>Vessel<select id="f-vessel" data-f="vessel">${opt('', 'All vessels', S.vessel)}${vessels.map(s => opt(s.vessel_id, s.vessel_name, S.vessel)).join('')}</select></label>
+    <label>Charterer<select id="f-cust" data-f="cust">${opt('', 'All charterers', S.cust)}${custs.map(p => opt(p.party_id, p.party_name, S.cust)).join('')}</select></label>
+    ${filtered ? `<button class="btn" ${reg(() => { Object.assign(S, { cls: '', vessel: '', cust: '', from: X.months[0], to: X.months[X.months.length - 1] }); render(); })}>Clear filters</button>` : ''}</div>
+    ${S.msg ? `<p class="neg" style="margin:10px 0 0">${esc(S.msg)}</p>` : ''}</div>
+  <main class="wrap">${PAGES[S.page][1]()}
+    <footer>Synthetic data set: every vessel, company, document number and amount is invented. As at ${dt(AS_AT)}. Amounts in USD at each document's own exchange rate unless a currency is shown. Each chart names its source tables.</footer></main>${drawer()}`;
+  document.body.style.overflow = S.stack.length ? 'hidden' : '';
+}
+document.addEventListener('click', e => { const el = e.target.closest('[data-k]'); if (el && REG[+el.dataset.k]) { e.stopPropagation(); REG[+el.dataset.k](); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.stack.length) { S.stack.pop(); render(); } if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-k]')) { e.preventDefault(); REG[+e.target.dataset.k](); } });
+document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.f; if (!f) return; S[f] = e.target.value; if (f === 'cls') S.vessel = ''; if (S.from > S.to) { if (f === 'from') S.to = S.from; else S.from = S.to; } S.msg = ''; render(); });
+document.addEventListener('submit', e => { e.preventDefault(); const q = $('#q').value.trim().toUpperCase(); if (!q) return;
+  const v = D.voy.find(x => x.voyage_id === q || x.voyage_number === q), r = X[q] && X[q].kind ? X[q] : null, p = X.po[q];
+  S.msg = ''; if (r) openDoc(r.kind === 'Invoice' ? 'inv' : 'dn', r.id); else if (p) openDoc('po', q); else if (v) openDoc('voy', v.voyage_id); else { S.msg = `No invoice, debit note, purchase order or voyage is numbered "${q}".`; render(); } });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (PAGES[h] && h !== S.page) { S.page = h; render(); } });
+try { JSON.parse(document.getElementById('data').textContent).forEach(r => (D[r.t] = D[r.t] || []).push(r)); index(); const h = location.hash.slice(1); if (PAGES[h]) S.page = h; render(); }
+catch (e) { $('#app').innerHTML = '<div class="wrap" style="padding-top:40px"><p class="neg">The dashboard could not start: ' + esc(e.message) + '</p></div>'; document.documentElement.dataset.err = String(e); }
+</script>
+</body>
+</html>
